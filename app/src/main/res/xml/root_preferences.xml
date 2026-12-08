@@ -65,11 +65,6 @@
             app:title="@string/package_name" />
 
 
-        <Preference
-            app:icon="@drawable/ic_translate"
-            app:key="translators"
-            app:summary="@string/translators_summary"
-            app:title="@string/translators" />
 
         <Preference
             app:icon="@drawable/baseline_security_24"
