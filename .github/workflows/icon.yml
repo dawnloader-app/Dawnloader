@@ -1,0 +1,141 @@
+name: Set Dawnloader icon and version
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  icon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Pillow
+        run: pip install pillow
+      - name: Generate icon assets, bump version, clean junk
+        run: |
+          python - <<'PY'
+          import os, glob, shutil
+          from PIL import Image, ImageDraw
+
+          NAVY = (31, 56, 100, 255)
+          WHITE = (255, 255, 255, 255)
+          BEIGE = (242, 228, 206, 255)
+          SHAFT = (0.455, 0.195, 0.545, 0.415)
+          HEAD = [(0.355, 0.400), (0.645, 0.400), (0.500, 0.565)]
+          TRAY = [(0.300, 0.635), (0.300, 0.755), (0.700, 0.755), (0.700, 0.635)]
+          TRAY_W = 0.055
+
+          def mark(d, S, scale):
+              def X(v): return (0.5 + (v - 0.5) * scale) * S
+              def Y(v): return (0.5 + (v - 0.5) * scale) * S
+              w = TRAY_W * scale * S
+              pts = [(X(x), Y(y)) for x, y in TRAY]
+              d.line(pts, fill=BEIGE, width=int(round(w)), joint="curve")
+              for px, py in (pts[0], pts[-1]):
+                  d.ellipse([px - w / 2, py - w / 2, px + w / 2, py + w / 2], fill=BEIGE)
+              d.rectangle([X(SHAFT[0]), Y(SHAFT[1]), X(SHAFT[2]), Y(SHAFT[3])], fill=WHITE)
+              d.polygon([(X(x), Y(y)) for x, y in HEAD], fill=WHITE)
+
+          def render(size, round_icon, scale=1.26):
+              S = size * 4
+              im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              d = ImageDraw.Draw(im)
+              if round_icon:
+                  d.ellipse([0, 0, S - 1, S - 1], fill=NAVY)
+              else:
+                  d.rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.19), fill=NAVY)
+              mark(d, S, scale)
+              return im.resize((size, size), Image.LANCZOS)
+
+          BG = '''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#1F3864" android:pathData="M0,0h108v108H0z" />
+          </vector>
+          '''
+
+          FG = '''<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M49.14,21.06h9.72v23.76h-9.72z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M38.34,43.2L69.66,43.2L54,61.02z" />
+              <path android:strokeColor="#F2E4CE" android:strokeWidth="5.94"
+                  android:strokeLineCap="round" android:strokeLineJoin="round"
+                  android:pathData="M32.4,68.58L32.4,81.54L75.6,81.54L75.6,68.58" />
+          </vector>
+          '''
+
+          ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+              <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          '''
+
+          LAYER = '''<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@drawable/ic_launcher_background" />
+              <item android:drawable="@drawable/ic_launcher_foreground" />
+          </layer-list>
+          '''
+
+          RES = "app/src/main/res"
+          DENS = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+
+          for p in sorted(glob.glob(RES + "/mipmap-*/ic_launcher*.png")):
+              dens = os.path.basename(os.path.dirname(p)).split("-")[1]
+              if dens not in DENS:
+                  continue
+              render(DENS[dens], "round" in os.path.basename(p)).save(p)
+              print("icon png", p, DENS[dens])
+
+          for p in sorted(glob.glob(RES + "/mipmap-anydpi*/ic_launcher*.xml")):
+              v26 = "-v26" in os.path.basename(os.path.dirname(p))
+              open(p, "w").write(ADAPTIVE if v26 else LAYER)
+              print("icon xml", p, "adaptive" if v26 else "layer")
+
+          for p in sorted(glob.glob(RES + "/drawable/ic_launcher_background*.xml")):
+              open(p, "w").write(BG)
+              print("bg drawable", p)
+
+          for p in sorted(glob.glob(RES + "/drawable/ic_launcher_foreground*.xml")):
+              open(p, "w").write(FG)
+              print("fg drawable", p)
+
+          render(512, False).save("app/src/main/ic_launcher-playstore.png")
+          print("playstore icon written")
+
+          g = open("app/build.gradle").read()
+          before = g
+          g = g.replace("def versionMinor = 9", "def versionMinor = 0")
+          g = g.replace("def versionBuild = 1 // bump for dogfood builds, public betas, etc.",
+                        "def versionBuild = 0 // Dawnloader versioning: versionCode is set explicitly below")
+          g = g.replace("versionCode versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild",
+                        "versionCode 1090201 // must strictly increase; the first Dawnloader build (1.9.1.1) was 1090101")
+          assert g != before, "version patch did not apply"
+          assert "versionCode 1090201" in g, "versionCode not set"
+          open("app/build.gradle", "w").write(g)
+          for line in g.splitlines():
+              if "versionCode 1090201" in line or "versionMinor = 0" in line or "versionBuild = 0" in line:
+                  print("gradle:", line.strip())
+
+          junk = ".github/workflows/.github"
+          if os.path.isdir(junk):
+              shutil.rmtree(junk)
+              print("removed", junk)
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "Dawnloader Bot"
+          git config user.email "dawnloader-app@users.noreply.github.com"
+          git add -A
+          git commit -m "Dawnloader launcher icon, own icon art, bump to v1.0.1"
+          git push
