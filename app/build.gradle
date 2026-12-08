@@ -10,9 +10,9 @@ plugins {
 
 def properties = new Properties()
 def versionMajor = 1
-def versionMinor = 9
+def versionMinor = 0
 def versionPatch = 1
-def versionBuild = 1 // bump for dogfood builds, public betas, etc.
+def versionBuild = 0 // Dawnloader versioning: versionCode is set explicitly below
 //WHEN RELEASING BETA KEEP THE SAME VERSION AS LATEST STABLE, SO USERS CAN DOWNGRADE
 def isBeta = false
 
@@ -48,7 +48,7 @@ android {
         applicationId "com.dawnloader.app"
         minSdk 24
         targetSdk 36
-        versionCode versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild
+        versionCode 1090201 // must strictly increase; the first Dawnloader build (1.9.1.1) was 1090101
         versionName "${versionMajor}.${versionMinor}.${versionPatch}${versionExt}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         archivesBaseName = "Dawnloader-$versionName"
