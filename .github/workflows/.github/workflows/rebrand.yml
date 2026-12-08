@@ -1,0 +1,30 @@
+name: Rebrand to Dawnloader
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebrand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply rebrand edits
+        run: |
+          set -e
+          sed -i 's/applicationId "com.deniscerri.ytdl"/applicationId "com.dawnloader.app"/' app/build.gradle
+          sed -i 's/archivesBaseName = "YTDLnis-\$versionName"/archivesBaseName = "Dawnloader-\$versionName"/' app/build.gradle
+          sed -i 's/YTDLnis-\${versionName}/Dawnloader-${versionName}/g' app/build.gradle
+          sed -i 's/android:label="YTDLnis"/android:label="Dawnloader"/' app/src/main/AndroidManifest.xml
+          grep -rl 'deniscerri/ytdlnis' app/src | xargs -r sed -i 's|deniscerri/ytdlnis|dawnloader-app/Dawnloader|g'
+          sed -i 's|>YTDLnis<|>Dawnloader<|g' app/src/main/res/values/strings.xml
+          if ! head -1 README.md | grep -q Dawnloader; then
+            printf '%s\n' '# Dawnloader' '' 'Dawnloader is a free audio/video downloader for Android, built on [yt-dlp](https://github.com/yt-dlp/yt-dlp).' '' 'It is a fork of [YTDLnis](https://github.com/deniscerri/ytdlnis) by Denis Cerri, used under GPL-3.0. All credit for the original app goes to its author and contributors.' '' '---' '' > /tmp/readme.md
+            cat README.md >> /tmp/readme.md
+            mv /tmp/readme.md README.md
+          fi
+          git config user.name "dawnloader-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git commit -m "Rebrand to Dawnloader: applicationId, label, update source, credits" || echo "nothing to commit"
+          git push
