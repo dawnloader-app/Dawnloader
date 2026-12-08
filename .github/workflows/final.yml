@@ -1,0 +1,119 @@
+name: Remove last upstream links and bump to 1.0.3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  final:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Remove upstream guide and translation links, fix name variants, bump version
+        run: |
+          python - <<'PY'
+          import glob
+          import re
+          import xml.parsers.expat
+
+          def well_formed(text):
+              xml.parsers.expat.ParserCreate().Parse(text, True)
+
+          # 1. welcome guide button: point at our own README instead of ytdlnis.org
+          p = "app/src/main/java/com/deniscerri/ytdl/ui/welcome/WelcomeGuideFragment.kt"
+          s = open(p, encoding="utf-8").read()
+          assert '"https://ytdlnis.org"' in s
+          s = s.replace('"https://ytdlnis.org"',
+                        '"https://github.com/dawnloader-app/Dawnloader#readme"')
+          open(p, "w", encoding="utf-8").write(s)
+          print("guide url repointed")
+
+          # 2. drop the translators entry: it opens upstream's weblate project, which is not ours
+          rp = "app/src/main/res/xml/root_preferences.xml"
+          src = open(rp, encoding="utf-8").read()
+          lines = src.splitlines(keepends=True)
+
+          def block_end(i):
+              j = i
+              while j < len(lines):
+                  line = lines[j]
+                  if j > i or ">" in line:
+                      if "/>" in line:
+                          return j
+                      if ">" in line:
+                          k = j
+                          while k < len(lines):
+                              if "</Preference>" in lines[k]:
+                                  return k
+                              k += 1
+                          return len(lines) - 1
+                  j += 1
+              return len(lines) - 1
+
+          out, i, removed = [], 0, 0
+          while i < len(lines):
+              if re.match(r"\s*<Preference(?=[\s>])", lines[i]):
+                  j = block_end(i)
+                  text = "".join(lines[i:j + 1])
+                  if 'app:key="translators"' in text:
+                      removed += 1
+                      i = j + 1
+                      continue
+                  out.extend(lines[i:j + 1])
+                  i = j + 1
+              else:
+                  out.append(lines[i])
+                  i += 1
+          result = "".join(out)
+          well_formed(result)
+          assert removed == 1, f"translators entry not removed ({removed})"
+          open(rp, "w", encoding="utf-8").write(result)
+          print("translators entry removed")
+
+          # 3. name variants the case sensitive pass missed, and upstream weblate placeholders
+          variants = ["YTDlnis", "Ytdlnis", "YtdLnis", "YTDlNis", "YtdlniS"]
+          fixed_files, dropped = [], 0
+          for f in glob.glob("app/src/main/res/values*/strings.xml"):
+              s = open(f, encoding="utf-8").read()
+              n = s
+              for v in variants:
+                  n = n.replace(v, "Dawnloader")
+              kept = []
+              for line in n.splitlines(keepends=True):
+                  if re.search(r'hosted\.weblate\.org/translate/ytdlnis/', line):
+                      dropped += 1
+                      continue
+                  kept.append(line)
+              n = "".join(kept)
+              if n != s:
+                  well_formed(n)
+                  open(f, "w", encoding="utf-8").write(n)
+                  fixed_files.append(f)
+          print("locale files fixed:", len(fixed_files), "| upstream weblate strings dropped:", dropped)
+          for f in fixed_files:
+              print("  ", f)
+
+          # 4. version bump
+          g = open("app/build.gradle").read()
+          g = g.replace("def versionPatch = 2", "def versionPatch = 3")
+          g = g.replace("versionCode 1090202", "versionCode 1090203")
+          assert "versionCode 1090203" in g and "def versionPatch = 3" in g
+          open("app/build.gradle", "w").write(g)
+          print("version bumped to 1.0.3 / 1090203")
+
+          for f in glob.glob("app/src/main/res/**/*.xml", recursive=True):
+              well_formed(open(f, encoding="utf-8").read())
+          print("all resource xml is well formed")
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "Dawnloader Bot"
+          git config user.email "dawnloader-app@users.noreply.github.com"
+          git add -A
+          git commit -m "Remove last upstream links, fix name variants, bump to v1.0.3"
+          git push
