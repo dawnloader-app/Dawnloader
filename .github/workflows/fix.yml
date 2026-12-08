@@ -1,0 +1,85 @@
+name: Fix About screen XML and rebuild 1.0.2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and clean the About screen preferences
+        run: |
+          git checkout 01b5a3c4 -- app/src/main/res/xml/root_preferences.xml
+          python - <<'PY'
+          import glob
+          import re
+          import xml.parsers.expat
+
+          p = "app/src/main/res/xml/root_preferences.xml"
+          src = open(p, encoding="utf-8").read().replace("YTDLnis", "Dawnloader")
+          lines = src.splitlines(keepends=True)
+
+          def block_end(i):
+              j = i
+              while j < len(lines):
+                  line = lines[j]
+                  if j > i or ">" in line:
+                      if "/>" in line:
+                          return j
+                      if ">" in line:
+                          k = j
+                          while k < len(lines):
+                              if "</Preference>" in lines[k]:
+                                  return k
+                              k += 1
+                          return len(lines) - 1
+                  j += 1
+              return len(lines) - 1
+
+          out, i, removed = [], 0, 0
+          while i < len(lines):
+              if re.match(r"\s*<Preference(?=[\s>])", lines[i]):
+                  j = block_end(i)
+                  text = "".join(lines[i:j + 1])
+                  if 'app:key="telegram"' in text or 'app:key="discord"' in text:
+                      removed += 1
+                      i = j + 1
+                      continue
+                  out.extend(lines[i:j + 1])
+                  i = j + 1
+              else:
+                  out.append(lines[i])
+                  i += 1
+
+          result = "".join(out)
+
+          def well_formed(text):
+              xml.parsers.expat.ParserCreate().Parse(text, True)
+
+          well_formed(result)
+          assert removed == 2, f"expected 2 blocks removed, removed {removed}"
+          assert "t.me/ytdlnis" not in result and "discord.gg" not in result
+          open(p, "w", encoding="utf-8").write(result)
+          print("root_preferences.xml repaired, blocks removed:", removed,
+                "| Preference elements left:", len(re.findall(r"<Preference(?=[\s>])", result)))
+
+          for f in glob.glob("app/src/main/res/**/*.xml", recursive=True):
+              well_formed(open(f, encoding="utf-8").read())
+          print("all resource xml is well formed")
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "Dawnloader Bot"
+          git config user.email "dawnloader-app@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix About screen preferences after removing upstream community links"
+          git push
