@@ -6,7 +6,7 @@ object NodeJS : PackageBase() {
     override val bundledZipName: String get() = "libnode.zip.so"
     override val canUninstall: Boolean get() = true
     override val bundledVersion: String get() = ""
-    override val githubRepo: String get() = "deniscerri/ytdlnis-packages"
+    override val githubRepo: String get() = "dawnloader-app/Dawnloader-packages"
     override val githubPackageName: String get() = "nodejs"
     override val apkPackage: String get() = "com.deniscerri.ytdl.nodejs"
 

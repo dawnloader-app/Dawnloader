@@ -30,7 +30,7 @@ abstract class PackageBase {
     protected abstract val packageFolderName: String      // e.g., "ffmpeg"
     protected abstract val bundledZipName: String   // e.g., "libffmpeg.zip.so"
     protected abstract val canUninstall: Boolean   // set false if library is essential
-    protected abstract val githubRepo: String  // e.g deniscerri/ytdlnis-packages
+    protected abstract val githubRepo: String  // e.g dawnloader-app/Dawnloader-packages
     protected abstract val githubPackageName: String  // e.g ffmpeg
     abstract val apkPackage: String // e.g. com.deniscerri.ytdl.ffmpeg
     fun getInstance(): PackageBase = this

@@ -6,7 +6,7 @@ object Deno : PackageBase() {
     override val bundledZipName: String get() = "libdeno.zip.so"
     override val canUninstall: Boolean get() = true
     override val bundledVersion: String get() = ""
-    override val githubRepo: String  get() = "deniscerri/ytdlnis-packages"
+    override val githubRepo: String  get() = "dawnloader-app/Dawnloader-packages"
     override val githubPackageName: String  get() = "deno"
     override val apkPackage: String get() = "com.deniscerri.ytdl.deno"
 }

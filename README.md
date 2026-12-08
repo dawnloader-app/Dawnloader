@@ -1,3 +1,11 @@
+# Dawnloader
+
+Dawnloader is a free audio/video downloader for Android, built on [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+
+It is a fork of [YTDLnis](https://github.com/deniscerri/ytdlnis) by Denis Cerri, used under GPL-3.0. All credit for the original app goes to its author and contributors.
+
+---
+
 <h1 align="center">
 	<img src="fastlane/metadata/android/en-US/images/icon.png" width="25%" /> <br>
 	YTDLnis
